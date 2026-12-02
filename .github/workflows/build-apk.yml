@@ -34,10 +34,21 @@ jobs:
         with:
           gradle-version: '9.3.1'
 
-      - name: Decode debug keystore
+      - name: Decode or prepare debug keystore
         run: |
           if [ -f debug.keystore.base64 ]; then
             base64 -d debug.keystore.base64 > debug.keystore
+          elif [ ! -f debug.keystore ]; then
+            echo "::warning::debug.keystore.base64 not found; generating a fallback debug.keystore."
+            keytool -genkeypair -v \
+              -keystore debug.keystore \
+              -storepass android \
+              -alias androiddebugkey \
+              -keypass android \
+              -keyalg RSA \
+              -keysize 2048 \
+              -validity 10000 \
+              -dname "CN=Android Debug,O=Android,C=US"
           fi
 
       - name: Check google-services.json
@@ -48,13 +59,24 @@ jobs:
             if [ -n "$GOOGLE_SERVICES_JSON" ]; then
               printf '%s' "$GOOGLE_SERVICES_JSON" > app/google-services.json
             else
-              echo "::error::app/google-services.json is missing on GitHub. Copy app/google-services.json from AI Studio and add it to the app/ folder on GitHub (or set GOOGLE_SERVICES_JSON secret)."
+              echo "::error::app/google-services.json is missing on GitHub. Add app/google-services.json or set GOOGLE_SERVICES_JSON secret."
               exit 1
             fi
           fi
+          python3 -m json.tool app/google-services.json > /dev/null
 
       - name: Build Debug APK
-        run: gradle assembleDebug --no-daemon --no-configuration-cache --stacktrace
+        run: |
+          set -o pipefail
+          if ! gradle assembleDebug --no-daemon --no-configuration-cache --console=plain 2>&1 | tee build.log; then
+            {
+              echo "### Build Error Details"
+              echo '```'
+              awk '/\* What went wrong:/,/\* Try:/' build.log | head -n 40
+              echo '```'
+            } >> "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
 
       - name: Upload APK Artifact
         uses: actions/upload-artifact@v4
