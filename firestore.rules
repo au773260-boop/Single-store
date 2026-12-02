@@ -1,0 +1,206 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isAdminEmail() {
+      return isSignedIn() &&
+             request.auth.token.email == 'au773260@gmail.com' &&
+             request.auth.token.email_verified == true;
+    }
+
+    function isAdmin() {
+      return isAdminEmail() ||
+             (isSignedIn() && exists(/databases/$(database)/documents/admins/$(request.auth.uid)));
+    }
+
+    function isValidStoreApp(data) {
+      return data.ownerId is string &&
+             data.ownerId.size() >= 1 &&
+             data.ownerId.size() <= 128 &&
+             data.title is string &&
+             data.title.size() >= 1 &&
+             data.title.size() <= 80 &&
+             data.tagline is string &&
+             data.tagline.size() >= 1 &&
+             data.tagline.size() <= 120 &&
+             data.description is string &&
+             data.description.size() >= 1 &&
+             data.description.size() <= 2000 &&
+             data.developerName is string &&
+             data.developerName.size() >= 1 &&
+             data.developerName.size() <= 80 &&
+             data.category is string &&
+             data.category in ['PRODUCTIVITY', 'GAMES', 'TOOLS', 'EDUCATION', 'MEDIA'] &&
+             data.version is string &&
+             data.version.size() >= 1 &&
+             data.version.size() <= 24 &&
+             data.sizeLabel is string &&
+             data.sizeLabel.size() >= 1 &&
+             data.sizeLabel.size() <= 24 &&
+             data.downloadUrl is string &&
+             data.downloadUrl.size() >= 10 &&
+             data.downloadUrl.size() <= 500 &&
+             data.downloadUrl.matches('^https://.+') &&
+             data.iconUrl is string &&
+             data.iconUrl.size() <= 500 &&
+             (data.iconUrl == '' || data.iconUrl.matches('^https://.+')) &&
+             data.accentHex is string &&
+             data.accentHex.matches('^#[0-9A-Fa-f]{6}$') &&
+             data.published is bool &&
+             data.featured is bool &&
+             data.downloads is int &&
+             data.downloads >= 0 &&
+             data.createdAt is timestamp &&
+             data.createdAt <= request.time &&
+             data.updatedAt is timestamp &&
+             data.updatedAt <= request.time;
+    }
+
+    function isValidReview(data, userId, appId) {
+      return data.userId is string &&
+             data.userId == userId &&
+             data.appId is string &&
+             data.appId == appId &&
+             data.authorName is string &&
+             data.authorName.size() >= 1 &&
+             data.authorName.size() <= 60 &&
+             data.rating is int &&
+             data.rating >= 1 &&
+             data.rating <= 5 &&
+             data.comment is string &&
+             data.comment.size() <= 500 &&
+             data.visible is bool &&
+             data.visible == true &&
+             data.createdAt is timestamp &&
+             data.createdAt <= request.time &&
+             data.updatedAt is timestamp &&
+             data.updatedAt <= request.time;
+    }
+
+    match /admins/{adminUid} {
+      allow read, write: if false;
+    }
+
+    match /storeApps/{appId} {
+      allow list: if isSignedIn() && (existing().published == true || isAdminEmail());
+      allow get: if isSignedIn() && isValidId(appId) && (existing().published == true || isAdmin());
+
+      allow create: if isAdmin() &&
+                       isValidId(appId) &&
+                       incoming().keys().hasAll([
+                         'ownerId', 'title', 'tagline', 'description', 'developerName',
+                         'category', 'version', 'sizeLabel', 'downloadUrl', 'iconUrl',
+                         'accentHex', 'published', 'featured', 'downloads',
+                         'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'ownerId', 'title', 'tagline', 'description', 'developerName',
+                         'category', 'version', 'sizeLabel', 'downloadUrl', 'iconUrl',
+                         'accentHex', 'published', 'featured', 'downloads',
+                         'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().ownerId == request.auth.uid &&
+                       incoming().downloads == 0 &&
+                       isValidStoreApp(incoming());
+
+      allow update: if isSignedIn() &&
+                       isValidId(appId) &&
+                       isValidStoreApp(incoming()) &&
+                       incoming().ownerId == existing().ownerId &&
+                       incoming().createdAt == existing().createdAt &&
+                       (
+                         (
+                           isAdmin() &&
+                           incoming().diff(existing()).affectedKeys().hasOnly([
+                             'title', 'tagline', 'description', 'developerName',
+                             'category', 'version', 'sizeLabel', 'downloadUrl',
+                             'iconUrl', 'accentHex', 'published', 'featured', 'updatedAt'
+                           ])
+                         ) ||
+                         (
+                           existing().published == true &&
+                           incoming().diff(existing()).affectedKeys().hasOnly(['downloads', 'updatedAt']) &&
+                           incoming().downloads == existing().downloads + 1
+                         )
+                       );
+
+      allow delete: if isAdmin() && isValidId(appId);
+
+      match /reviews/{userId} {
+        allow list: if isSignedIn() && existing().visible == true;
+        allow get: if isSignedIn() && isValidId(appId) && isValidId(userId) &&
+                      (existing().visible == true || request.auth.uid == userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(appId) &&
+                         isValidId(userId) &&
+                         exists(/databases/$(database)/documents/storeApps/$(appId)) &&
+                         get(/databases/$(database)/documents/storeApps/$(appId)).data.published == true &&
+                         incoming().keys().hasAll([
+                           'userId', 'appId', 'authorName', 'rating', 'comment',
+                           'visible', 'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'appId', 'authorName', 'rating', 'comment',
+                           'visible', 'createdAt', 'updatedAt'
+                         ]) &&
+                         isValidReview(incoming(), userId, appId);
+
+        allow update: if isOwner(userId) &&
+                         isValidId(appId) &&
+                         isValidId(userId) &&
+                         isValidReview(incoming(), userId, appId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().appId == existing().appId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'authorName', 'rating', 'comment', 'visible', 'updatedAt'
+                         ]);
+
+        allow delete: if (isOwner(userId) || isAdmin()) && isValidId(appId) && isValidId(userId);
+      }
+    }
+
+    match /users/{userId}/favorites/{appId} {
+      allow list: if isOwner(userId);
+      allow get: if isOwner(userId) && isValidId(appId);
+
+      allow create: if isOwner(userId) &&
+                       isValidId(appId) &&
+                       exists(/databases/$(database)/documents/storeApps/$(appId)) &&
+                       incoming().keys().hasAll(['userId', 'appId', 'createdAt']) &&
+                       incoming().keys().hasOnly(['userId', 'appId', 'createdAt']) &&
+                       incoming().userId == userId &&
+                       incoming().appId == appId &&
+                       incoming().createdAt is timestamp &&
+                       incoming().createdAt <= request.time;
+
+      allow update: if false;
+      allow delete: if isOwner(userId) && isValidId(appId);
+    }
+  }
+}

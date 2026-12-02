@@ -1,0 +1,24 @@
+<resources>
+    <string name="app_name">Single Store</string>
+    <string name="auth_headline">Your curated Android app store.</string>
+    <string name="auth_subtitle">Discover hand-picked apps, check versions and reviews, and open verified download links securely.</string>
+    <string name="auth_sign_in_google">Sign in with Google</string>
+    <string name="auth_signing_in">Signing in…</string>
+    <string name="auth_banner_desc">Single Store editorial app showcase banner</string>
+    <string name="nav_explore">Explore</string>
+    <string name="nav_saved">Saved</string>
+    <string name="nav_manage">Manage</string>
+    <string name="action_get">Get</string>
+    <string name="action_save">Save</string>
+    <string name="action_cancel">Cancel</string>
+    <string name="action_delete">Delete</string>
+    <string name="action_share">Share app</string>
+    <string name="action_sign_out">Sign out</string>
+    <string name="action_list_app">List App</string>
+    <string name="action_edit_app">Edit App</string>
+    <string name="explore_empty_title">Store catalog is empty</string>
+    <string name="explore_empty_body_user">The store owner hasn\'t published any apps yet. Check back soon!</string>
+    <string name="explore_empty_body_admin">Tap List App to publish your first app with a download link for everyone.</string>
+    <string name="saved_empty_title">No saved apps yet</string>
+    <string name="saved_empty_body">Tap the bookmark icon on any app in Explore to keep it handy here.</string>
+</resources>

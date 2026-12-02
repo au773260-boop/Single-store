@@ -1,0 +1,6 @@
+{
+  "name": "Single Store",
+  "description": "An admin-curated Android app store where the owner publishes apps and users browse, review, and download them.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

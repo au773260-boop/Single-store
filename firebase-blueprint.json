@@ -1,0 +1,98 @@
+{
+  "entities": {
+    "StoreApp": {
+      "title": "StoreApp",
+      "description": "An app listed exclusively by the store admin for users to discover, review, and download via verified HTTPS link.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string" },
+        "title": { "type": "string" },
+        "tagline": { "type": "string" },
+        "description": { "type": "string" },
+        "developerName": { "type": "string" },
+        "category": {
+          "type": "string",
+          "enum": ["PRODUCTIVITY", "GAMES", "TOOLS", "EDUCATION", "MEDIA"]
+        },
+        "version": { "type": "string" },
+        "sizeLabel": { "type": "string" },
+        "downloadUrl": { "type": "string" },
+        "iconUrl": { "type": "string" },
+        "accentHex": { "type": "string" },
+        "published": { "type": "boolean" },
+        "featured": { "type": "boolean" },
+        "downloads": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ownerId",
+        "title",
+        "tagline",
+        "description",
+        "developerName",
+        "category",
+        "version",
+        "sizeLabel",
+        "downloadUrl",
+        "iconUrl",
+        "accentHex",
+        "published",
+        "featured",
+        "downloads",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "AppReview": {
+      "title": "AppReview",
+      "description": "A user rating and comment for a published app.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "appId": { "type": "string" },
+        "authorName": { "type": "string" },
+        "rating": { "type": "integer" },
+        "comment": { "type": "string" },
+        "visible": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "userId",
+        "appId",
+        "authorName",
+        "rating",
+        "comment",
+        "visible",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "FavoriteApp": {
+      "title": "FavoriteApp",
+      "description": "A user's bookmarked app reference.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "appId": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "appId", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/storeApps/{appId}": {
+      "schema": { "$ref": "#/entities/StoreApp" },
+      "description": "Store app catalog managed exclusively by the verified store admin."
+    },
+    "/storeApps/{appId}/reviews/{userId}": {
+      "schema": { "$ref": "#/entities/AppReview" },
+      "description": "Per-user app reviews under a published store app."
+    },
+    "/users/{userId}/favorites/{appId}": {
+      "schema": { "$ref": "#/entities/FavoriteApp" },
+      "description": "Saved apps bookmarked by a specific user."
+    }
+  }
+}
